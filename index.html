@@ -104,18 +104,17 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--cy);outline-off
 .lbox{width:min(380px,100%);text-align:center}
 .lbox h2{font:700 44px/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
 #lmsg{color:var(--mute);min-height:48px;margin:0 0 12px}
-.lcam{width:168px;height:168px;margin:0 auto 14px;border-radius:50%;overflow:hidden;background:#000;position:relative;display:none;box-shadow:0 0 0 3px rgba(143,227,255,.55)}
-.lcam.on{display:block}
-.lcam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .ldots{display:flex;gap:14px;justify-content:center;margin:0 0 16px}
 .ldots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--cy)}
 .ldots i.f{background:var(--cy)}
 .pad{display:grid;grid-template-columns:repeat(3,76px);gap:10px;justify-content:center}
 .pad button{height:64px;border-radius:16px;border:1px solid var(--line);background:var(--panel);font:600 24px Inter,sans-serif}
 .pad button.w{font-size:15px}
-#enrollCancel{display:none;margin:14px auto 0}
-.lock.enroll .pad,.lock.enroll .ldots{display:none}
-.lock.enroll #enrollCancel{display:inline-flex}
+.lbio{width:100%;margin:0 0 16px;background:var(--blue);border-color:var(--blue);color:#fff}
+.pad button:disabled{opacity:.35}
+.offer{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));padding:14px 16px;border-radius:14px;background:rgba(15,26,46,.96);border:1px solid rgba(143,227,255,.4);display:none;z-index:5}
+.offer.show{display:block}
+.offer p{margin:0 0 6px}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .pills{display:flex;gap:8px;align-items:flex-start}
@@ -166,9 +165,10 @@ body{overflow:auto}
       <div class="pills"><div class="lvl"><b id="clock">--:--</b></div><div class="lvl">Nivel: <b id="lvl">Rostro</b></div></div>
     </div>
     <div class="toast" id="toast"></div>
-    <div class="tools"><button class="btn main" id="camBtn">Activar cámara y gestos</button><button class="btn on" id="voiceBtn" aria-pressed="true">Voz: sí</button><button class="btn" id="enrollBtn">Registrar mi cara</button><button class="btn" id="lockBtn">Bloquear</button><p class="note" id="note"></p></div>
+    <div class="tools"><button class="btn main" id="camBtn">Activar cámara y gestos</button><button class="btn on" id="voiceBtn" aria-pressed="true">Voz: sí</button><button class="btn" id="bioSetBtn" hidden>Activar huella</button><button class="btn" id="lockBtn">Bloquear</button><p class="note" id="note"></p></div>
     <div class="cam" id="cam"><video id="vid" playsinline muted></video><canvas id="pv" width="320" height="180"></canvas></div>
     <div class="said" id="said" aria-live="polite"></div>
+    <div class="offer" id="bioOffer"><p id="bioAsk"></p><div class="row"><button class="mini" id="bioYes">Activar</button><button class="mini" id="bioNo">Ahora no</button></div></div>
     <nav class="nav" aria-label="Navegación entre tarjetas">
       <div class="navinfo"><span id="count">1 / 10</span> <b id="curTitle"></b></div>
       <div class="navbtns"><button class="big" id="prevBtn">&#8592; Anterior</button><button class="big talk" id="talkBtn">Hablar</button><button class="big" id="nextBtn">Siguiente &#8594;</button></div>
@@ -190,11 +190,10 @@ body{overflow:auto}
 </div>
 
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-label="Acceso a Alana"><div class="lbox">
-<h2>Alana</h2><p id="lmsg">Mira a la cámara o escribe tu clave.</p>
-<div class="lcam"><video id="lvid" playsinline muted></video></div>
+<h2>Alana</h2><p id="lmsg">Escribe tu clave.</p>
+<button class="big lbio" id="bioBtn" hidden>Entrar con huella</button>
 <div class="ldots" id="ldots"><i></i><i></i><i></i><i></i></div>
-<div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="face" class="w">Cara</button><button data-k="0">0</button><button data-k="del" class="w">Borrar</button></div>
-<button class="btn" id="enrollCancel">Cancelar registro</button>
+<div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="bio" class="w" id="padBio" disabled>Huella</button><button data-k="0">0</button><button data-k="del" class="w">Borrar</button></div>
 </div></div>
 <div class="vcur" id="vcur"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="22" fill="none" stroke="rgba(143,227,255,.35)" stroke-width="2"/><circle id="ring" cx="28" cy="28" r="22" fill="none" stroke="#8fe3ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="138.2" transform="rotate(-90 28 28)"/><circle class="core" cx="28" cy="28" r="5"/></svg><em id="pose"></em></div>
 
@@ -557,56 +556,48 @@ function onHands(res){
  const map={thumbUp:['ok',700],thumbDown:['no',700],fist:['back',800],ily:['lock',800],palm:['stop',1100]},m=map[pose];
  if(m&&t-st.swipeT>800)dwell(m[0],m[1]);else setRing(0);
 }
-/* ---------- acceso: cara o clave ---------- */
+/* ---------- acceso: huella / Face ID o clave ---------- */
 const PINH='87fdd68ec800179762f995d384ba41a7625247550d74b4dafe309b1220361862';
-const FA='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
 const lockEl=$('#lock'),lmsg=t=>$('#lmsg').textContent=t;
-let pin='',fails=0,waitUntil=0,faceStream=null,faceReady=false,unlocked=false;
-try{unlocked=sessionStorage.getItem('alana.ok')==='1'}catch(e){}
+let pin='',fails=0,waitUntil=0,unlocked=false,bioReady=false;
+try{unlocked=sessionStorage.getItem('alana.ok')==='1';localStorage.removeItem('alana.face')}catch(e){}
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const BIO=isIOS?'Face ID':/Mac/i.test(navigator.platform)?'huella':'huella o rostro';
+const B64={enc:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
 const isLocked=()=>lockEl.classList.contains('show');
 function dots(){[...$('#ldots').children].forEach((d,i)=>d.classList.toggle('f',i<pin.length))}
-function refreshFaceBtn(){$('#enrollBtn').textContent=store.get('face',null)?'Volver a registrar mi cara':'Registrar mi cara'}
-function unlock(how){unlocked=true;try{sessionStorage.setItem('alana.ok','1')}catch(e){}stopFace();lockEl.classList.remove('show');pin='';dots();
- const h=new Date().getHours(),g=h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches';
- if(how==='cara'){toast('Te reconocí');say(`${g}, CJ.`)}else{toast('Acceso con clave');if(!store.get('face',null))setTimeout(()=>bubble('','¿Registramos tu cara para que entres sin clave? Usa el botón «Registrar mi cara».'),900)}}
-function relock(){unlocked=false;try{sessionStorage.removeItem('alana.ok')}catch(e){}if(camOn)stopCam();silence();lockEl.classList.add('show');lmsg('Panel bloqueado. Mira a la cámara o escribe tu clave.');if(store.get('face',null))faceLogin()}
+async function bioAvail(){try{return!!(window.PublicKeyCredential&&location.hostname&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+function refreshBio(){const has=!!store.get('passkey',null);$('#bioSetBtn').textContent=has?`Quitar ${BIO}`:`Activar ${BIO}`;$('#bioSetBtn').hidden=!bioReady;$('#bioBtn').hidden=!(has&&bioReady);$('#bioBtn').textContent=`Entrar con ${BIO}`;$('#padBio').textContent=isIOS?'Face ID':'Huella';$('#padBio').disabled=!(has&&bioReady)}
+function unlock(how){unlocked=true;try{sessionStorage.setItem('alana.ok','1')}catch(e){}lockEl.classList.remove('show');pin='';dots();
+ const h=new Date().getHours();say(`${h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches'}, CJ.`);
+ toast(how==='bio'?'Acceso con '+BIO:'Acceso con clave');
+ if(how==='pin'&&bioReady&&!store.get('passkey',null))$('#bioOffer').classList.add('show')}
+function relock(){unlocked=false;try{sessionStorage.removeItem('alana.ok')}catch(e){}if(camOn)stopCam();silence();$('#bioOffer').classList.remove('show');lockEl.classList.add('show');lmsg(store.get('passkey',null)&&bioReady?`Entra con ${BIO} o escribe tu clave.`:'Escribe tu clave.')}
 async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return''}}
 async function tryPin(){if(Date.now()<waitUntil){lmsg('Espera unos segundos para volver a intentar.');pin='';dots();return}
- if(await sha('alana:'+pin)===PINH){unlock('clave');return}
+ if(await sha('alana:'+pin)===PINH){fails=0;unlock('pin');return}
  fails++;pin='';dots();const b=$('.lbox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
  if(fails>=5){fails=0;waitUntil=Date.now()+30000;lmsg('Demasiados intentos. Espera 30 segundos.')}else lmsg('Clave incorrecta.')}
-function key(k){if(k==='del'){pin=pin.slice(0,-1);dots();return}if(k==='face'){faceLogin();return}if(pin.length<4){pin+=k;dots();if(pin.length===4)tryPin()}}
-$('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)key(b.dataset.k)});
-addEventListener('keydown',e=>{if(!isLocked()||lockEl.classList.contains('enroll'))return;if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('del')},true);
-async function loadFA(){if(faceReady)return true;try{if(!window.faceapi)await loadScript(FA+'dist/face-api.js');const m=FA+'model';await faceapi.nets.tinyFaceDetector.loadFromUri(m);await faceapi.nets.faceLandmark68Net.loadFromUri(m);await faceapi.nets.faceRecognitionNet.loadFromUri(m);faceReady=true;return true}catch(e){return false}}
-async function lockCam(){faceStream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});const v=$('#lvid');v.srcObject=faceStream;await v.play().catch(()=>{});$('.lcam').classList.add('on')}
-function stopFace(){if(faceStream)faceStream.getTracks().forEach(t=>t.stop());faceStream=null;$('.lcam').classList.remove('on')}
-async function descriptor(){const r=await faceapi.detectSingleFace($('#lvid'),new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptor();return r?r.descriptor:null}
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function faceLogin(){
- const saved=store.get('face',null);if(!saved){lmsg('Primero entra con tu clave y registra tu cara.');return}
- if(faceStream)return;
- lmsg('Encendiendo la cámara…');try{await lockCam()}catch(e){lmsg('No pude usar la cámara. Escribe tu clave.');return}
- lmsg('Cargando reconocimiento facial…');if(!await loadFA()){lmsg('No cargó el reconocimiento facial. Escribe tu clave.');stopFace();return}
- lmsg('Mírame de frente…');let hits=0;
- for(let i=0;i<50&&faceStream&&!unlocked;i++){const d=await descriptor();
-  if(d){const dist=Math.min(...saved.map(s=>faceapi.euclideanDistance(d,s)));if(dist<.45){if(++hits>=2){unlock('cara');return}}else{hits=0;lmsg('No te reconozco. Mira de frente con buena luz, o escribe tu clave.')}}
-  await wait(200)}
- if(!unlocked){stopFace();lmsg('No te reconocí. Escribe tu clave o toca «Cara» para intentar otra vez.')}
-}
-async function enroll(){
- if(camOn)stopCam();lockEl.classList.add('show','enroll');lmsg('Registro: mira a la cámara y mueve un poco la cabeza.');
- try{await lockCam()}catch(e){lmsg('No pude usar la cámara.');await wait(1800);return endEnroll()}
- if(!await loadFA()){lmsg('No cargó el reconocimiento facial.');await wait(1800);return endEnroll()}
- const got=[];for(let i=0;i<60&&got.length<6&&lockEl.classList.contains('enroll');i++){const d=await descriptor();if(d){got.push(Array.from(d));lmsg(`Registrando tu cara… ${got.length} de 6`)}await wait(350)}
- if(got.length>=4){store.set('face',got);lmsg('Listo. La próxima vez entras con tu cara.');say('Listo, ya te reconozco.')}else lmsg('No pude registrarte. Intenta con más luz.');
- await wait(1500);endEnroll()}
-function endEnroll(){stopFace();lockEl.classList.remove('show','enroll');refreshFaceBtn()}
-$('#enrollCancel').onclick=endEnroll;
-$('#enrollBtn').onclick=()=>enroll();
+async function bioLogin(){const id=store.get('passkey',null);if(!id||!bioReady){lmsg(`Primero entra con tu clave y activa ${BIO}.`);return}
+ lmsg(`Confirma con ${BIO}…`);
+ try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[{type:'public-key',id:B64.dec(id)}],userVerification:'required',timeout:60000}});unlock('bio')}
+ catch(e){lmsg(`No se confirmó con ${BIO}. Toca «Entrar con ${BIO}» o escribe tu clave.`)}}
+async function bioEnroll(){$('#bioOffer').classList.remove('show');
+ if(!bioReady){toast(`Este dispositivo no tiene ${BIO} disponible`);return}
+ try{const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Alana',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'cj',displayName:'CJ'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000,attestation:'none'}});
+  store.set('passkey',B64.enc(c.rawId));refreshBio();toast(`${BIO} activado`);say(`Listo, la próxima vez entras con ${BIO}.`)}
+ catch(e){toast(e.name==='NotAllowedError'?'Se canceló la activación':'No se pudo activar: '+e.message)}}
+function bioRemove(){try{localStorage.removeItem('alana.passkey')}catch(e){}refreshBio();toast(`${BIO} quitado de este dispositivo`)}
+function key(k){if(k==='del'){pin=pin.slice(0,-1);dots();return}if(k==='bio'){bioLogin();return}if(pin.length<4){pin+=k;dots();if(pin.length===4)tryPin()}}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)key(b.dataset.k)});
+addEventListener('keydown',e=>{if(!isLocked())return;if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('del')},true);
+$('#bioBtn').onclick=bioLogin;
 $('#lockBtn').onclick=relock;
-refreshFaceBtn();
-if(!unlocked){lockEl.classList.add('show');if(store.get('face',null))faceLogin();else lmsg('Escribe tu clave. Después podrás registrar tu cara.')}
+$('#bioSetBtn').onclick=()=>store.get('passkey',null)?bioRemove():bioEnroll();
+$('#bioYes').onclick=bioEnroll;$('#bioNo').onclick=()=>$('#bioOffer').classList.remove('show');
+$('#bioYes').textContent=`Activar ${BIO}`;$('#bioAsk').textContent=`¿Activamos ${BIO} en este dispositivo para entrar sin clave? Solo funcionará aquí, con tu ${isIOS?'cara':'huella'}.`;
+if(!unlocked){lockEl.classList.add('show');lmsg('Escribe tu clave.')}
+bioAvail().then(ok=>{bioReady=ok;refreshBio();if(!unlocked&&ok&&store.get('passkey',null)){lmsg(`Entra con ${BIO} o escribe tu clave.`);if(!isIOS)bioLogin()}});
 }
 </script>
 </body>
